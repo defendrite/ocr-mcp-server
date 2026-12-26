@@ -17,10 +17,10 @@ struct HelloParams {
 // -------------------------
 
 #[derive(Clone)]
-struct OSINTServer;
+struct OCRServer;
 
 #[tool_router(server_handler)]
-impl OSINTServer {
+impl OCRServer {
      #[tool(description = "Say hello to a user")]
     fn say_hello(
         &self,
@@ -71,7 +71,7 @@ async fn root() -> Json<ServerInfo> {
     Json(ServerInfo {
         name: "ocr-mcp-server",
         version: "1.0.0",
-        description: "OSINT MCP Server ",
+        description: "OCR MCP Server ",
         transport: "streamable-http",
         endpoints: Endpoints {
             health: "/health",
@@ -88,7 +88,7 @@ async fn root() -> Json<ServerInfo> {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure MCP HTTP service
     let mcp_service = StreamableHttpService::new(
-        || Ok(OSINTServer),
+        || Ok(OCRServer),
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
