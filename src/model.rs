@@ -3,10 +3,12 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use reqwest::blocking::Client;
 use reqwest::header::ETAG;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::error::Error;
 
 
+#[derive(Clone,Deserialize,Serialize)]
 pub struct OCRModel {
     pub det_model_path : PathBuf,
     pub det_config : Value,

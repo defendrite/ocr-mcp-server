@@ -1,3 +1,5 @@
+use std::{fmt::format, sync::Arc};
+
 use axum::{Json, Router, routing::get};
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -7,6 +9,9 @@ use rmcp::{
     },
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+
+use crate::model::OCRModel;
 mod model;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct HelloParams {
@@ -17,7 +22,9 @@ struct HelloParams {
 // -------------------------
 
 #[derive(Clone)]
-struct OCRServer;
+struct OCRServer{
+    models : Arc<OCRModel>
+}
 
 #[tool_router(server_handler)]
 impl OCRServer {
@@ -87,11 +94,27 @@ async fn root() -> Json<ServerInfo> {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure MCP HTTP service
+    let repo_id : String =  std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "/defendrite/paddle-ocr".to_string()); 
+    let cache_dir = std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "./models_cache".to_string());
+    
+    println!("Checking/downloading OCR models...");
+    let models = tokio::task::spawn_blocking(move || {
+        OCRModel::download(&repo_id, &cache_dir)
+    }).await??;
+    let models = Arc::new(models);
+
+
+
     let mcp_service = StreamableHttpService::new(
-        || Ok(OCRServer),
+        move || {
+            Ok(OCRServer{
+            models : Arc::clone(&models)
+        })
+        },
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
+
 
     // Build Axum application
     let app = Router::new()
