@@ -7,7 +7,7 @@ use rmcp::{
     },
 };
 use serde::{Deserialize, Serialize};
-
+mod model;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct HelloParams {
     name: String,
