@@ -1,4 +1,4 @@
-use std::{fmt::format, sync::Arc};
+use std::sync::Arc;
 
 use axum::{Json, Router, routing::get};
 use rmcp::{
@@ -9,7 +9,6 @@ use rmcp::{
     },
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::Mutex;
 
 use crate::model::OCRModel;
 mod model;
