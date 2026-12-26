@@ -1,20 +1,22 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use ort::session::Session;
 use reqwest::blocking::Client;
 use reqwest::header::ETAG;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::error::Error;
 
 
-#[derive(Clone,Deserialize,Serialize)]
 pub struct OCRModel {
     pub det_model_path : PathBuf,
     pub det_config : Value,
     pub rec_model_path : PathBuf,
     pub rec_config : Value,
-    pub char_list : Vec<String> 
+    pub char_list : Vec<String>, 
+    pub det_session : Mutex<Session>,
+    pub rec_session : Mutex<Session>,
 }
 impl OCRModel{
     pub fn download(repo_id : &str, cache_dir: impl AsRef<Path>)->Result<Self,String>{
@@ -55,11 +57,13 @@ impl OCRModel{
 
         println!("Total Chatset we have {}",char_list.len());
 
-
-
+        println!("Initializing Onnx Runtime ");
+        let env  = ort::init().with_telemetry(false).build().map_err(|err| err.to_string())?;
+        let det_session = Session::builder(&env).map_err(|err| err.to_string())?.commit_from_file(&det_model_path).map_err(|err| err.to_string())?;
+        let rec_session = Session::builder(&env).map_err(|err| err.to_string())?.commit_from_file(&rec_model_path).map_err(|err| err.to_string())?;
 
         
-        Ok(OCRModel { det_model_path,det_config, rec_model_path, rec_config , char_list })
+        Ok(OCRModel { det_model_path,det_config, rec_model_path, rec_config , char_list , det_session:Mutex::new(det_session),rec_session:Mutex::new(rec_session)})
 
     }
 
