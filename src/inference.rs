@@ -1,16 +1,11 @@
-
 use crate::model::OCRModel;
 
 use crate::processor::{
-    extract_crop,
-    get_detected_boxes,
-    preprocess_det_image,
-    preprocess_rec_crop,
-    TextBox,
+    TextBox, extract_crop, get_detected_boxes, preprocess_det_image, preprocess_rec_crop,
 };
 
-use ort::value::Tensor;
 use ndarray::Array2;
+use ort::value::Tensor;
 
 use std::error::Error;
 use std::io;
@@ -39,11 +34,7 @@ pub struct OCRResult {
 ///
 /// This avoids ndarray version conflicts between
 /// your application and the ort crate.
-fn to_ort_tensor(
-    shape: Vec<usize>,
-    data: Vec<f32>,
-) -> InferenceResult<Tensor<f32>> {
-
+fn to_ort_tensor(shape: Vec<usize>, data: Vec<f32>) -> InferenceResult<Tensor<f32>> {
     Ok(Tensor::from_array((shape, data))?)
 }
 
@@ -51,11 +42,7 @@ fn to_ort_tensor(
 // Main OCR Inference
 // -------------------------
 
-pub fn run_ocr(
-    models: &OCRModel,
-    image_bytes: &[u8],
-) -> InferenceResult<OCRResult> {
-
+pub fn run_ocr(models: &OCRModel, image_bytes: &[u8]) -> InferenceResult<OCRResult> {
     // -------------------------
     // 1. Detection Preprocessing
     // -------------------------
@@ -65,73 +52,44 @@ pub fn run_ocr(
     let original_w = detection_input.original_image.width();
     let original_h = detection_input.original_image.height();
 
-    println!(
-        "Processing image: {}x{}",
-        original_w,
-        original_h
-    );
+    println!("Processing image: {}x{}", original_w, original_h);
 
     // Convert ndarray into ONNX tensor without
     // relying on ort's ndarray version.
-    let detection_shape = detection_input.tensor
-        .shape()
-        .to_vec();
+    let detection_shape = detection_input.tensor.shape().to_vec();
 
-    let detection_data = detection_input.tensor
-        .iter()
-        .copied()
-        .collect::<Vec<f32>>();
+    let detection_data = detection_input.tensor.iter().copied().collect::<Vec<f32>>();
 
-    let detection_tensor = to_ort_tensor(
-        detection_shape,
-        detection_data,
-    )?;
+    let detection_tensor = to_ort_tensor(detection_shape, detection_data)?;
 
     // -------------------------
     // 2. Detection Inference
     // -------------------------
 
     let detection_output = {
-
-        let mut session = models.det_session
+        let mut session = models
+            .det_session
             .lock()
-            .map_err(|e| {
-                io::Error::other(
-                    format!("Detection session lock failed: {}", e)
-                )
-            })?;
+            .map_err(|e| io::Error::other(format!("Detection session lock failed: {}", e)))?;
 
         // Get input name through public accessor
-        let input_name = session
-            .inputs()[0]
-            .name()
-            .to_string();
+        let input_name = session.inputs()[0].name().to_string();
 
-        let outputs = session.run(
-            ort::inputs![
-                input_name.as_str() => detection_tensor
-            ]
-        )?;
+        let outputs = session.run(ort::inputs![
+            input_name.as_str() => detection_tensor
+        ])?;
 
         // Extract first output
-        let (shape, data) =
-            outputs[0].try_extract_tensor::<f32>()?;
+        let (shape, data) = outputs[0].try_extract_tensor::<f32>()?;
 
-        probability_map_to_array(
-            &shape[..],
-            data,
-        )?
+        probability_map_to_array(&shape[..], data)?
     };
 
     // -------------------------
     // 3. Extract Detection Boxes
     // -------------------------
 
-    let boxes = get_detected_boxes(
-        &detection_output,
-        original_w,
-        original_h,
-    );
+    let boxes = get_detected_boxes(&detection_output, original_w, original_h);
 
     println!("Detected {} text regions", boxes.len());
 
@@ -142,12 +100,8 @@ pub fn run_ocr(
     let mut texts = Vec::new();
 
     for bbox in &boxes {
-
         // Extract crop
-        let crop = match extract_crop(
-            &detection_input.original_image,
-            bbox,
-        ) {
+        let crop = match extract_crop(&detection_input.original_image, bbox) {
             Some(crop) => crop,
             None => continue,
         };
@@ -155,50 +109,28 @@ pub fn run_ocr(
         // Recognition preprocessing
         let recognition_array = preprocess_rec_crop(&crop)?;
 
-        let recognition_shape = recognition_array
-            .shape()
-            .to_vec();
+        let recognition_shape = recognition_array.shape().to_vec();
 
-        let recognition_data = recognition_array
-            .iter()
-            .copied()
-            .collect::<Vec<f32>>();
+        let recognition_data = recognition_array.iter().copied().collect::<Vec<f32>>();
 
-        let recognition_tensor = to_ort_tensor(
-            recognition_shape,
-            recognition_data,
-        )?;
+        let recognition_tensor = to_ort_tensor(recognition_shape, recognition_data)?;
 
         // Recognition inference
         let text = {
-
-            let mut session = models.rec_session
+            let mut session = models
+                .rec_session
                 .lock()
-                .map_err(|e| {
-                    io::Error::other(
-                        format!("Recognition session lock failed: {}", e)
-                    )
-                })?;
+                .map_err(|e| io::Error::other(format!("Recognition session lock failed: {}", e)))?;
 
-            let input_name = session
-                .inputs()[0]
-                .name()
-                .to_string();
+            let input_name = session.inputs()[0].name().to_string();
 
-            let outputs = session.run(
-                ort::inputs![
-                    input_name.as_str() => recognition_tensor
-                ]
-            )?;
+            let outputs = session.run(ort::inputs![
+                input_name.as_str() => recognition_tensor
+            ])?;
 
-            let (shape, data) =
-                outputs[0].try_extract_tensor::<f32>()?;
+            let (shape, data) = outputs[0].try_extract_tensor::<f32>()?;
 
-            decode_recognition(
-                &shape[..],
-                data,
-                &models.char_list,
-            )?
+            decode_recognition(&shape[..], data, &models.char_list)?
         };
 
         if !text.is_empty() {
@@ -210,28 +142,20 @@ pub fn run_ocr(
     // 5. Return Results
     // -------------------------
 
-    Ok(OCRResult {
-        boxes,
-        texts,
-    })
+    Ok(OCRResult { boxes, texts })
 }
 
 // -------------------------
 // Detection Output Conversion
 // -------------------------
 
-fn probability_map_to_array(
-    shape: &[i64],
-    data: &[f32],
-) -> InferenceResult<Array2<f32>> {
-
+fn probability_map_to_array(shape: &[i64], data: &[f32]) -> InferenceResult<Array2<f32>> {
     if shape.len() < 2 {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Invalid detection output dimensions",
-            ).into()
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Invalid detection output dimensions",
+        )
+        .into());
     }
 
     // Support [1, 1, H, W] and [1, H, W]
@@ -239,39 +163,28 @@ fn probability_map_to_array(
     let width = shape[shape.len() - 1] as usize;
 
     if height == 0 || width == 0 {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Empty detection probability map",
-            ).into()
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Empty detection probability map",
+        )
+        .into());
     }
 
     if shape.iter().any(|&dim| dim <= 0) {
         return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Invalid detection output shape",
-            ).into()
+            io::Error::new(io::ErrorKind::InvalidData, "Invalid detection output shape").into(),
         );
     }
 
     if data.len() != height * width {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "Unexpected detection output shape: {:?}",
-                    shape
-                ),
-            ).into()
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Unexpected detection output shape: {:?}", shape),
+        )
+        .into());
     }
 
-    Ok(Array2::from_shape_vec(
-        (height, width),
-        data.to_vec(),
-    )?)
+    Ok(Array2::from_shape_vec((height, width), data.to_vec())?)
 }
 
 // -------------------------
@@ -286,17 +199,12 @@ pub fn decode_recognition(
     data: &[f32],
     char_list: &[String],
 ) -> InferenceResult<String> {
-
     if shape.len() != 3 || shape[0] != 1 {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "Unexpected recognition output shape: {:?}",
-                    shape
-                ),
-            ).into()
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Unexpected recognition output shape: {:?}", shape),
+        )
+        .into());
     }
 
     let sequence_length = shape[1] as usize;
@@ -307,12 +215,11 @@ pub fn decode_recognition(
     }
 
     if data.len() != sequence_length * num_classes {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Recognition output data size mismatch",
-            ).into()
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Recognition output data size mismatch",
+        )
+        .into());
     }
 
     let mut result = String::new();
@@ -320,7 +227,6 @@ pub fn decode_recognition(
     let mut last_idx = 0usize;
 
     for timestep in 0..sequence_length {
-
         let start = timestep * num_classes;
         let end = start + num_classes;
 
@@ -331,7 +237,6 @@ pub fn decode_recognition(
         let mut max_value = f32::NEG_INFINITY;
 
         for (idx, &value) in values.iter().enumerate() {
-
             if value > max_value {
                 max_value = value;
                 max_idx = idx;
@@ -339,10 +244,7 @@ pub fn decode_recognition(
         }
 
         // CTC decoding
-        if max_idx != 0
-            && max_idx != last_idx
-            && max_idx < char_list.len()
-        {
+        if max_idx != 0 && max_idx != last_idx && max_idx < char_list.len() {
             result.push_str(&char_list[max_idx]);
         }
 

@@ -1,29 +1,28 @@
-use std::fs::{self, File};
-use std::io::{self, Read, Write};
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use ort::session::Session;
 use reqwest::blocking::Client;
 use reqwest::header::ETAG;
 use serde_json::Value;
 use std::error::Error;
-
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 pub struct OCRModel {
     #[allow(dead_code)]
-    pub det_model_path : PathBuf,
+    pub det_model_path: PathBuf,
     #[allow(dead_code)]
-    pub det_config : Value,
+    pub det_config: Value,
     #[allow(dead_code)]
-    pub rec_model_path : PathBuf,
+    pub rec_model_path: PathBuf,
     #[allow(dead_code)]
-    pub rec_config : Value,
-    pub char_list : Vec<String>, 
-    pub det_session : Mutex<Session>,
-    pub rec_session : Mutex<Session>,
+    pub rec_config: Value,
+    pub char_list: Vec<String>,
+    pub det_session: Mutex<Session>,
+    pub rec_session: Mutex<Session>,
 }
-impl OCRModel{
-    pub fn download(repo_id : &str, cache_dir: impl AsRef<Path>)->Result<Self,String>{
+impl OCRModel {
+    pub fn download(repo_id: &str, cache_dir: impl AsRef<Path>) -> Result<Self, String> {
         println!("Initializing Hugging Face download client...");
 
         let client = Client::new();
@@ -31,46 +30,68 @@ impl OCRModel{
         let model_dir_path = cache_dir.as_ref().join(repo_id.replace("/", "--"));
         fs::create_dir_all(&model_dir_path).map_err(|err| err.to_string())?;
 
-        let det_model_path = Self::sync_file(&client, &repo_id, "model.onnx", &model_dir_path).map_err(|err| err.to_string())?;
+        let det_model_path = Self::sync_file(&client, &repo_id, "model.onnx", &model_dir_path)
+            .map_err(|err| err.to_string())?;
 
-        let det_config_path = Self::sync_file(&client, &repo_id, "config.json", &model_dir_path).map_err(|err| err.to_string())?;
+        let det_config_path = Self::sync_file(&client, &repo_id, "config.json", &model_dir_path)
+            .map_err(|err| err.to_string())?;
 
+        let rec_model_path = Self::sync_file(&client, &repo_id, "rec.onnx", &model_dir_path)
+            .map_err(|err| err.to_string())?;
 
+        let rec_config_path =
+            Self::sync_file(&client, &repo_id, "rec_config.json", &model_dir_path)
+                .map_err(|err| err.to_string())?;
 
-        let rec_model_path = Self::sync_file(&client, &repo_id, "rec.onnx", &model_dir_path).map_err(|err| err.to_string())?;
-
-        let rec_config_path = Self::sync_file(&client, &repo_id, "rec_config.json", &model_dir_path).map_err(|err| err.to_string())?;
-
-
-
-
-        let dict_list_path = Self::sync_file(&client, &repo_id, "dict.txt", &model_dir_path).map_err(|err| err.to_string())?;
+        let dict_list_path = Self::sync_file(&client, &repo_id, "dict.txt", &model_dir_path)
+            .map_err(|err| err.to_string())?;
 
         println!("All OCR model files ready!");
 
-        let det_config: Value = serde_json::from_str(&fs::read_to_string(&det_config_path).map_err(|err| err.to_string())?).map_err(|err| err.to_string())?;
-        let rec_config: Value = serde_json::from_str(&fs::read_to_string(&rec_config_path).map_err(|err| err.to_string())?).map_err(|err| err.to_string())?;
-        
+        let det_config: Value = serde_json::from_str(
+            &fs::read_to_string(&det_config_path).map_err(|err| err.to_string())?,
+        )
+        .map_err(|err| err.to_string())?;
+        let rec_config: Value = serde_json::from_str(
+            &fs::read_to_string(&rec_config_path).map_err(|err| err.to_string())?,
+        )
+        .map_err(|err| err.to_string())?;
+
         println!("Loading charset from the dictionary");
 
         let dict_content = fs::read_to_string(&dict_list_path).map_err(|err| err.to_string())?;
 
-        let mut char_list : Vec<String> = dict_content.lines().map(|line| line.to_string()).collect();
+        let mut char_list: Vec<String> =
+            dict_content.lines().map(|line| line.to_string()).collect();
 
-        char_list.insert(0,String::new());
+        char_list.insert(0, String::new());
 
-        println!("Total Chatset we have {}",char_list.len());
+        println!("Total Chatset we have {}", char_list.len());
 
         println!("Initializing Onnx Runtime ");
-        let env  = ort::init().with_telemetry(false).build().map_err(|err| err.to_string())?;
-        let det_session = Session::builder(&env).map_err(|err| err.to_string())?.commit_from_file(&det_model_path).map_err(|err| err.to_string())?;
-        let rec_session = Session::builder(&env).map_err(|err| err.to_string())?.commit_from_file(&rec_model_path).map_err(|err| err.to_string())?;
+        let env = ort::init()
+            .with_telemetry(false)
+            .build()
+            .map_err(|err| err.to_string())?;
+        let det_session = Session::builder(&env)
+            .map_err(|err| err.to_string())?
+            .commit_from_file(&det_model_path)
+            .map_err(|err| err.to_string())?;
+        let rec_session = Session::builder(&env)
+            .map_err(|err| err.to_string())?
+            .commit_from_file(&rec_model_path)
+            .map_err(|err| err.to_string())?;
 
-        
-        Ok(OCRModel { det_model_path,det_config, rec_model_path, rec_config , char_list , det_session:Mutex::new(det_session),rec_session:Mutex::new(rec_session)})
-
+        Ok(OCRModel {
+            det_model_path,
+            det_config,
+            rec_model_path,
+            rec_config,
+            char_list,
+            det_session: Mutex::new(det_session),
+            rec_session: Mutex::new(rec_session),
+        })
     }
-
 
     /// Checks whether the local file matches the remote ETag.
     /// Downloads only if missing or outdated.
@@ -164,17 +185,12 @@ impl OCRModel{
 
         Ok(file_path)
     }
-     /// Extracts ETag from Hugging Face response headers.
-    fn extract_etag(
-        headers: &reqwest::header::HeaderMap,
-    ) -> Option<String> {
-
+    /// Extracts ETag from Hugging Face response headers.
+    fn extract_etag(headers: &reqwest::header::HeaderMap) -> Option<String> {
         headers
             .get("x-linked-etag")
             .or_else(|| headers.get(ETAG))
             .and_then(|val| val.to_str().ok())
             .map(|s| s.trim_matches('"').to_string())
     }
-
-
 }

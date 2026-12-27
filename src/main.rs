@@ -11,10 +11,10 @@ use rmcp::{
 use serde::{Deserialize, Serialize};
 
 use crate::model::OCRModel;
+mod inference;
 mod model;
 mod ocr;
 mod processor;
-mod inference;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ImageOCRParams {
@@ -30,29 +30,26 @@ struct PDFOCRParams {
 // -------------------------
 
 #[derive(Clone)]
-struct OCRServer{
-    models : Arc<OCRModel>
+struct OCRServer {
+    models: Arc<OCRModel>,
 }
 
 #[tool_router(server_handler)]
 impl OCRServer {
-    
-
-     #[tool(description = "Extracts Text from the image  if it contains any text, using OCR")]
+    #[tool(description = "Extracts Text from the image  if it contains any text, using OCR")]
     fn extract_text_from_image(
         &self,
         Parameters(ImageOCRParams { image_base64 }): Parameters<ImageOCRParams>,
-    ) -> Result<String,String> {
+    ) -> Result<String, String> {
         ocr::run_image_ocr(&self.models, &image_base64)
     }
     #[tool(description = "Extracts Text from the pdf if it contains any text, using OCR")]
     fn extract_text_from_pdf(
         &self,
         Parameters(PDFOCRParams { pdf_base64 }): Parameters<PDFOCRParams>,
-    ) -> Result<String,String> {
+    ) -> Result<String, String> {
         ocr::run_pdf_ocr(&self.models, &pdf_base64)
     }
-  
 }
 
 // -------------------------
@@ -111,27 +108,25 @@ async fn root() -> Json<ServerInfo> {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure MCP HTTP service
-    let repo_id : String =  std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "/defendrite/paddle-ocr".to_string()); 
-    let cache_dir = std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "./models_cache".to_string());
-    
+    let repo_id: String =
+        std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "/defendrite/paddle-ocr".to_string());
+    let cache_dir =
+        std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "./models_cache".to_string());
+
     println!("Checking/downloading OCR models...");
-    let models = tokio::task::spawn_blocking(move || {
-        OCRModel::download(&repo_id, &cache_dir)
-    }).await??;
+    let models =
+        tokio::task::spawn_blocking(move || OCRModel::download(&repo_id, &cache_dir)).await??;
     let models = Arc::new(models);
-
-
 
     let mcp_service = StreamableHttpService::new(
         move || {
-            Ok(OCRServer{
-            models : Arc::clone(&models)
-        })
+            Ok(OCRServer {
+                models: Arc::clone(&models),
+            })
         },
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
-
 
     // Build Axum application
     let app = Router::new()

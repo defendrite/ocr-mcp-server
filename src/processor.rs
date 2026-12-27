@@ -1,8 +1,4 @@
-
-use image::{
-    imageops::FilterType,
-    RgbImage,
-};
+use image::{RgbImage, imageops::FilterType};
 use ndarray::{Array2, Array4};
 use std::collections::VecDeque;
 use std::error::Error;
@@ -36,20 +32,14 @@ pub struct TextBox {
 // -------------------------
 
 /// Decode and preprocess an image for the detection model.
-pub fn preprocess_det_image(
-    image_bytes: &[u8],
-) -> ImageResult<DetectionInput> {
-
+pub fn preprocess_det_image(image_bytes: &[u8]) -> ImageResult<DetectionInput> {
     // Decode image
-    let original_image = image::load_from_memory(image_bytes)?
-        .to_rgb8();
+    let original_image = image::load_from_memory(image_bytes)?.to_rgb8();
 
     let (original_w, original_h) = original_image.dimensions();
 
     if original_w == 0 || original_h == 0 {
-        return Err(
-            io::Error::new(io::ErrorKind::InvalidData, "Empty image").into()
-        );
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Empty image").into());
     }
 
     // Calculate resize ratio
@@ -58,54 +48,32 @@ pub fn preprocess_det_image(
     let ratio = (960.0 / max_dimension).min(1.0);
 
     // Resize dimensions to multiples of 32
-    let new_h = (
-        ((original_h as f32 * ratio / 32.0).round() as u32) * 32
-    ).max(32);
+    let new_h = (((original_h as f32 * ratio / 32.0).round() as u32) * 32).max(32);
 
-    let new_w = (
-        ((original_w as f32 * ratio / 32.0).round() as u32) * 32
-    ).max(32);
+    let new_w = (((original_w as f32 * ratio / 32.0).round() as u32) * 32).max(32);
 
     // Resize image
-    let resized = image::imageops::resize(
-        &original_image,
-        new_w,
-        new_h,
-        FilterType::Triangle,
-    );
+    let resized = image::imageops::resize(&original_image, new_w, new_h, FilterType::Triangle);
 
     // ImageNet normalization values
     let mean = [0.485_f32, 0.456, 0.406];
     let std = [0.229_f32, 0.224, 0.225];
 
     // Create NCHW tensor
-    let mut tensor = Array4::<f32>::zeros((
-        1,
-        3,
-        new_h as usize,
-        new_w as usize,
-    ));
+    let mut tensor = Array4::<f32>::zeros((1, 3, new_h as usize, new_w as usize));
 
     for y in 0..new_h {
         for x in 0..new_w {
-
             let pixel = resized.get_pixel(x, y);
 
             // OpenCV imdecode produces BGR.
             // Preserve that channel order to match the Python code.
-            let bgr = [
-                pixel[2] as f32,
-                pixel[1] as f32,
-                pixel[0] as f32,
-            ];
+            let bgr = [pixel[2] as f32, pixel[1] as f32, pixel[0] as f32];
 
             for c in 0..3 {
-                let normalized = (
-                    bgr[c] / 255.0 - mean[c]
-                ) / std[c];
+                let normalized = (bgr[c] / 255.0 - mean[c]) / std[c];
 
-                tensor[[0, c, y as usize, x as usize]] =
-                    normalized;
+                tensor[[0, c, y as usize, x as usize]] = normalized;
             }
         }
     }
@@ -129,7 +97,6 @@ pub fn get_detected_boxes(
     original_w: u32,
     original_h: u32,
 ) -> Vec<TextBox> {
-
     let (map_h, map_w) = prob_map.dim();
 
     if map_h == 0 || map_w == 0 {
@@ -142,7 +109,6 @@ pub fn get_detected_boxes(
 
     for y in 0..map_h {
         for x in 0..map_w {
-
             let index = y * map_w + x;
 
             // Threshold probability map
@@ -165,7 +131,6 @@ pub fn get_detected_boxes(
 
             // Connected component search
             while let Some((cy, cx)) = queue.pop_front() {
-
                 pixel_count += 1;
                 probability_sum += prob_map[[cy, cx]];
 
@@ -178,7 +143,6 @@ pub fn get_detected_boxes(
                 // 8-connected neighborhood
                 for dy in -1isize..=1 {
                     for dx in -1isize..=1 {
-
                         if dx == 0 && dy == 0 {
                             continue;
                         }
@@ -199,9 +163,7 @@ pub fn get_detected_boxes(
 
                         let next_index = ny * map_w + nx;
 
-                        if !visited[next_index]
-                            && prob_map[[ny, nx]] > 0.3
-                        {
+                        if !visited[next_index] && prob_map[[ny, nx]] > 0.3 {
                             visited[next_index] = true;
                             queue.push_back((ny, nx));
                         }
@@ -214,8 +176,7 @@ pub fn get_detected_boxes(
                 continue;
             }
 
-            let mean_probability =
-                probability_sum / pixel_count as f32;
+            let mean_probability = probability_sum / pixel_count as f32;
 
             // Confidence filtering
             if mean_probability < 0.6 {
@@ -223,17 +184,13 @@ pub fn get_detected_boxes(
             }
 
             // Scale coordinates to original image
-            let x1 = (min_x as f32 * original_w as f32
-                / map_w as f32) as u32;
+            let x1 = (min_x as f32 * original_w as f32 / map_w as f32) as u32;
 
-            let y1 = (min_y as f32 * original_h as f32
-                / map_h as f32) as u32;
+            let y1 = (min_y as f32 * original_h as f32 / map_h as f32) as u32;
 
-            let x2 = ((max_x + 1) as f32 * original_w as f32
-                / map_w as f32) as u32;
+            let x2 = ((max_x + 1) as f32 * original_w as f32 / map_w as f32) as u32;
 
-            let y2 = ((max_y + 1) as f32 * original_h as f32
-                / map_h as f32) as u32;
+            let y2 = ((max_y + 1) as f32 * original_h as f32 / map_h as f32) as u32;
 
             boxes.push(TextBox {
                 x1,
@@ -255,11 +212,7 @@ pub fn get_detected_boxes(
 // -------------------------
 
 /// Extract a text region from the original image.
-pub fn extract_crop(
-    image: &RgbImage,
-    bbox: &TextBox,
-) -> Option<RgbImage> {
-
+pub fn extract_crop(image: &RgbImage, bbox: &TextBox) -> Option<RgbImage> {
     let x1 = bbox.x1.min(image.width());
     let y1 = bbox.y1.min(image.height());
 
@@ -270,16 +223,7 @@ pub fn extract_crop(
         return None;
     }
 
-    Some(
-        image::imageops::crop_imm(
-            image,
-            x1,
-            y1,
-            x2 - x1,
-            y2 - y1,
-        )
-        .to_image()
-    )
+    Some(image::imageops::crop_imm(image, x1, y1, x2 - x1, y2 - y1).to_image())
 }
 
 // -------------------------
@@ -289,64 +233,35 @@ pub fn extract_crop(
 /// Preprocess a detected text crop for the recognition model.
 ///
 /// Output tensor: [1, 3, 48, width]
-pub fn preprocess_rec_crop(
-    crop: &RgbImage,
-) -> ImageResult<Array4<f32>> {
-
+pub fn preprocess_rec_crop(crop: &RgbImage) -> ImageResult<Array4<f32>> {
     let (original_w, original_h) = crop.dimensions();
 
     if original_w == 0 || original_h == 0 {
-        return Err(
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Empty recognition crop",
-            ).into()
-        );
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Empty recognition crop").into());
     }
 
     let target_h = 48u32;
 
     // Preserve aspect ratio
-    let target_w = (
-        target_h as f32 * original_w as f32
-            / original_h as f32
-    ).max(32.0) as u32;
+    let target_w = (target_h as f32 * original_w as f32 / original_h as f32).max(32.0) as u32;
 
     // Resize crop
-    let resized = image::imageops::resize(
-        crop,
-        target_w,
-        target_h,
-        FilterType::Triangle,
-    );
+    let resized = image::imageops::resize(crop, target_w, target_h, FilterType::Triangle);
 
-    let mut tensor = Array4::<f32>::zeros((
-        1,
-        3,
-        target_h as usize,
-        target_w as usize,
-    ));
+    let mut tensor = Array4::<f32>::zeros((1, 3, target_h as usize, target_w as usize));
 
     // Convert HWC to CHW and normalize
     for y in 0..target_h {
         for x in 0..target_w {
-
             let pixel = resized.get_pixel(x, y);
 
             // Preserve OpenCV BGR channel ordering.
-            let bgr = [
-                pixel[2] as f32,
-                pixel[1] as f32,
-                pixel[0] as f32,
-            ];
+            let bgr = [pixel[2] as f32, pixel[1] as f32, pixel[0] as f32];
 
             for c in 0..3 {
-                let normalized = (
-                    bgr[c] / 255.0 - 0.5
-                ) / 0.5;
+                let normalized = (bgr[c] / 255.0 - 0.5) / 0.5;
 
-                tensor[[0, c, y as usize, x as usize]] =
-                    normalized;
+                tensor[[0, c, y as usize, x as usize]] = normalized;
             }
         }
     }
