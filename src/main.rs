@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::OCRModel;
 mod model;
+mod ocr;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct HelloParams {
     name: String,
