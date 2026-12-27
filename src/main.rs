@@ -15,10 +15,6 @@ mod model;
 mod ocr;
 mod processor;
 mod inference;
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-struct HelloParams {
-    name: String,
-}
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ImageOCRParams {
@@ -40,13 +36,7 @@ struct OCRServer{
 
 #[tool_router(server_handler)]
 impl OCRServer {
-     #[tool(description = "Say hello to a user")]
-    fn say_hello(
-        &self,
-        Parameters(HelloParams { name }): Parameters<HelloParams>,
-    ) -> Result<String,String> {
-        Ok(format!("Hello, {}! Welcome to Rust MCP Server.", name))
-    }
+    
 
      #[tool(description = "Extracts Text from the image  if it contains any text, using OCR")]
     fn extract_text_from_image(
