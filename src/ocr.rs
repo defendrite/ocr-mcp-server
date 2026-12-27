@@ -1,5 +1,13 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::model::OCRModel;
+const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 
+pub fn run_ocr(models:OCRModel,image_base_64:&str)->Result<String,String>{
+    let image_bytes = decode_base64_with_limit(image_base_64, MAX_IMAGE_BYTES,"IMAGE")?;
+
+
+    Ok("".to_string())
+}
 
 
 fn decode_base64_with_limit(
