@@ -1,5 +1,5 @@
 # Build stage
-FROM rust:1-bookworm AS builder
+FROM rust:1-trixie AS builder
 
 WORKDIR /app
 
@@ -9,7 +9,7 @@ COPY src ./src
 RUN cargo build --release
 
 # Runtime stage
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 # Install CA certificates for secure outbound API/HTTPS calls
 RUN apt-get update && apt-get install -y --no-install-recommends \
