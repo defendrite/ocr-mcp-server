@@ -1,8 +1,6 @@
 
 use image::{
     imageops::FilterType,
-    ImageBuffer,
-    Rgb,
     RgbImage,
 };
 use ndarray::{Array2, Array4};

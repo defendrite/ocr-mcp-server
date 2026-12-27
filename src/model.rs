@@ -10,9 +10,13 @@ use std::error::Error;
 
 
 pub struct OCRModel {
+    #[allow(dead_code)]
     pub det_model_path : PathBuf,
+    #[allow(dead_code)]
     pub det_config : Value,
+    #[allow(dead_code)]
     pub rec_model_path : PathBuf,
+    #[allow(dead_code)]
     pub rec_config : Value,
     pub char_list : Vec<String>, 
     pub det_session : Mutex<Session>,
