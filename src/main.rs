@@ -109,7 +109,7 @@ async fn root() -> Json<ServerInfo> {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure MCP HTTP service
     let repo_id: String =
-        std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "/defendrite/paddle-ocr".to_string());
+        std::env::var("REPO_ID").unwrap_or_else(|_| "/defendrite/paddle-ocr".to_string());
     let cache_dir =
         std::env::var("MODEL_CACHE_DIR").unwrap_or_else(|_| "./models_cache".to_string());
 
