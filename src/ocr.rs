@@ -1,6 +1,7 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use crate::{inference::run_ocr, model::OCRModel};
 const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+const MAX_PDF_BYTES: usize = 20 * 1024 * 1024;   // 20 MB
 
 pub fn run_image_ocr(models:&OCRModel,image_base64:&str)->Result<String,String>{
     let image_bytes = decode_base64_with_limit(image_base64, MAX_IMAGE_BYTES,"IMAGE")?;
@@ -19,6 +20,13 @@ pub fn run_image_ocr(models:&OCRModel,image_base64:&str)->Result<String,String>{
 
 }
 
+
+pub fn run_pdf_ocr(models:&OCRModel,pdf_base64:&str)->Result<String,String>{
+    let pdf_bytes = decode_base64_with_limit(pdf_base64, MAX_PDF_BYTES,"PDF")?;
+    
+    Ok("".to_string())
+
+}
 
 fn decode_base64_with_limit(
     base64_str : &str,
