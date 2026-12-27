@@ -14,6 +14,7 @@ use crate::model::OCRModel;
 mod model;
 mod ocr;
 mod processor;
+mod inference;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct HelloParams {
     name: String,
