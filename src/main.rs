@@ -24,6 +24,11 @@ struct HelloParams {
 struct ImageOCRParams {
     image_base64: String,
 }
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PDFOCRParams {
+    pdf_base64: String,
+}
 // -------------------------
 // MCP Server
 // -------------------------
@@ -43,12 +48,19 @@ impl OCRServer {
         Ok(format!("Hello, {}! Welcome to Rust MCP Server.", name))
     }
 
-     #[tool(description = "Extracts Text from the image if it contains any using OCR")]
+     #[tool(description = "Extracts Text from the image  if it contains any text, using OCR")]
     fn extract_text_from_image(
         &self,
         Parameters(ImageOCRParams { image_base64 }): Parameters<ImageOCRParams>,
     ) -> Result<String,String> {
         ocr::run_image_ocr(&self.models, &image_base64)
+    }
+    #[tool(description = "Extracts Text from the pdf if it contains any text, using OCR")]
+    fn extract_text_from_pdf(
+        &self,
+        Parameters(PDFOCRParams { pdf_base64 }): Parameters<PDFOCRParams>,
+    ) -> Result<String,String> {
+        ocr::run_pdf_ocr(&self.models, &pdf_base64)
     }
   
 }
