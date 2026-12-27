@@ -1,5 +1,5 @@
 
-use crate::model::OCRModels;
+use crate::model::OCRModel;
 
 use crate::processor::{
     extract_crop,
@@ -52,7 +52,7 @@ fn to_ort_tensor(
 // -------------------------
 
 pub fn run_ocr(
-    models: &OCRModels,
+    models: &OCRModel,
     image_bytes: &[u8],
 ) -> InferenceResult<OCRResult> {
 

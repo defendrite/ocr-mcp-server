@@ -19,6 +19,11 @@ mod inference;
 struct HelloParams {
     name: String,
 }
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ImageOCRParams {
+    image_base64: String,
+}
 // -------------------------
 // MCP Server
 // -------------------------
@@ -36,6 +41,14 @@ impl OCRServer {
         Parameters(HelloParams { name }): Parameters<HelloParams>,
     ) -> Result<String,String> {
         Ok(format!("Hello, {}! Welcome to Rust MCP Server.", name))
+    }
+
+     #[tool(description = "Extracts Text from the image if it contains any using OCR")]
+    fn extract_text_from_image(
+        &self,
+        Parameters(ImageOCRParams { image_base64 }): Parameters<ImageOCRParams>,
+    ) -> Result<String,String> {
+        ocr::run_image_ocr(&self.models, &image_base64)
     }
   
 }

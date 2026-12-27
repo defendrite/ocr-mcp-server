@@ -1,12 +1,22 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use crate::model::OCRModel;
+use crate::{inference::run_ocr, model::OCRModel};
 const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 
-pub fn run_ocr(models:OCRModel,image_base_64:&str)->Result<String,String>{
-    let image_bytes = decode_base64_with_limit(image_base_64, MAX_IMAGE_BYTES,"IMAGE")?;
+pub fn run_image_ocr(models:&OCRModel,image_base64:&str)->Result<String,String>{
+    let image_bytes = decode_base64_with_limit(image_base64, MAX_IMAGE_BYTES,"IMAGE")?;
+    let result = run_ocr(&models, &image_bytes).map_err(|err| format!("OCR Inference Failed Error : {}",err.to_string()))?;  
+    
+    if result.texts.len() == 0 {
+        return Ok(format!("No text was detected in the image "))
+    }
+    let extracted_text = result.texts.join("\n");
 
 
-    Ok("".to_string())
+    Ok(format!("OCR successfully detected!  \n\n 
+        Total Text Regions in the image were {},\n\n 
+        Extracted Text : {}
+        ",result.boxes.len(),extracted_text))
+
 }
 
 
