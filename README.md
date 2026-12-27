@@ -17,7 +17,8 @@ docker run -d -e PORT=9001 -p 9001:9001 ghcr.io/defendrite/ocr-mcp-server:latest
 ```
 
 Tools :
-`document-analysis` - OCR of image or scanned document
+`extract_text_from_image` - OCR of image
+`extract_text_from_pdf` - OCR of scanned pdf document
 
 ## Technologies
 
