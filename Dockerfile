@@ -21,8 +21,9 @@ WORKDIR /app
 # Copy compiled binary
 COPY --from=builder /app/target/release/ocr-mcp-server /usr/local/bin/ocr-mcp-server
 
-# Run as non-root user
-RUN useradd --create-home appuser
-USER appuser
+RUN useradd --create-home defendrite
 
+ENV MODEL_CACHE_DIR=/tmp/models_cache
+
+USER defendrite
 ENTRYPOINT ["ocr-mcp-server"]
