@@ -19,4 +19,4 @@ ort = { version = "2.0.0-rc.15", features = ["download-binaries", "tls-native"] 
 ndarray = "0.17.2"
 base64 = "0.23.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "webp"] }
-
+hayro = "0.10" # Check crates.io for latest version
